@@ -1,0 +1,258 @@
+Trading Signal Backend
+======================
+
+This is a Node.js, Express, and MySQL backend for creating and reading trading signals. It stores signals in MySQL and enriches signal lists with live prices from the Binance public ticker API.
+
+
+Setup Instructions
+==================
+
+1. Install dependencies
+
+   npm install
+
+2. Create environment files
+
+   The server loads environment variables from `.env.development` by default. For production, set `NODE_ENV=production` and create `.env.production`.
+
+   Example `.env.development`:
+
+   PORT=5000
+   DB_HOST=localhost
+   DB_PORT=3306
+   DB_USER=root
+   DB_PASSWORD=your_mysql_password
+   DB_NAME=stock_db
+   DB_CONNECTION_LIMIT=10
+
+3. Start the development server
+
+   npm run dev
+
+4. Start the production server
+
+   npm start
+
+5. Base URL
+
+   http://localhost:5000/api
+
+
+Database Setup
+==============
+
+1. Create the database
+
+   CREATE DATABASE stock_db;
+   USE stock_db;
+
+2. Create the `signals` table
+
+   CREATE TABLE signals (
+     id INT AUTO_INCREMENT PRIMARY KEY,
+     symbol VARCHAR(30) NOT NULL,
+     direction ENUM('BUY', 'SELL') NOT NULL,
+     entry_price DECIMAL(18, 8) NOT NULL,
+     stop_loss DECIMAL(18, 8) NOT NULL,
+     target_price DECIMAL(18, 8) NOT NULL,
+     entry_time DATETIME NOT NULL,
+     expiry_time DATETIME NOT NULL,
+     status ENUM('OPEN', 'TARGET_HIT', 'STOPLOSS_HIT', 'EXPIRED') NOT NULL DEFAULT 'OPEN',
+     realized_roi DECIMAL(10, 2) NULL,
+     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+   );
+
+3. Environment variables used by the database connection
+
+   DB_HOST: MySQL host, for example localhost
+   DB_PORT: MySQL port, usually 3306
+   DB_USER: MySQL username
+   DB_PASSWORD: MySQL password
+   DB_NAME: MySQL database name
+   DB_CONNECTION_LIMIT: MySQL connection pool size
+
+
+API Documentation
+=================
+
+Base path:
+
+   /api
+
+
+Create Signal
+-------------
+
+POST /api/signals
+
+Request body:
+
+   {
+     "symbol": "BTCUSDT",
+     "direction": "BUY",
+     "entry_price": 65000,
+     "stop_loss": 64000,
+     "target_price": 67000,
+     "entry_time": "2026-04-29T10:00:00.000Z",
+     "expiry_time": "2026-04-30T10:00:00.000Z"
+   }
+
+Validation rules:
+
+   expiry_time must be after entry_time.
+   For BUY signals, stop_loss must be less than entry_price and target_price must be greater than entry_price.
+   For SELL signals, stop_loss must be greater than entry_price and target_price must be less than entry_price.
+
+Success response:
+
+   Status: 201
+
+   {
+     "message": "Signal created",
+     "id": 1
+   }
+
+Error response:
+
+   Status: 400
+
+   {
+     "error": "Invalid BUY signal values"
+   }
+
+
+Get All Signals
+---------------
+
+GET /api/signals
+
+Description:
+
+   Returns all saved signals ordered by newest first. Each signal is enriched with the current Binance price, calculated ROI, and calculated status.
+
+Success response:
+
+   Status: 200
+
+   [
+     {
+       "id": 1,
+       "symbol": "BTCUSDT",
+       "direction": "BUY",
+       "entry_price": "65000.00",
+       "stop_loss": "64000.00",
+       "target_price": "67000.00",
+       "entry_time": "2026-04-29T10:00:00.000Z",
+       "expiry_time": "2026-04-30T10:00:00.000Z",
+       "status": "OPEN",
+       "realized_roi": null,
+       "created_at": "2026-04-29T10:05:00.000Z",
+       "updated_at": "2026-04-29T10:05:00.000Z",
+       "current_price": 65500,
+       "roi": "0.77"
+     }
+   ]
+
+Error response:
+
+   Status: 500
+
+   {
+     "error": "Error message"
+   }
+
+
+Get Signal By ID
+----------------
+
+GET /api/signals/:id
+
+Example:
+
+   GET /api/signals/1
+
+Success response:
+
+   Status: 200
+
+   {
+     "id": 1,
+     "symbol": "BTCUSDT",
+     "direction": "BUY",
+     "entry_price": "65000.00000000",
+     "stop_loss": "64000.00000000",
+     "target_price": "67000.00000000",
+     "entry_time": "2026-04-29T10:00:00.000Z",
+     "expiry_time": "2026-04-30T10:00:00.000Z",
+     "status": "OPEN",
+     "realized_roi": null
+   }
+
+Not found response:
+
+   Status: 404
+
+   {
+     "error": "Signal not found"
+   }
+
+
+Delete Signal
+-------------
+
+DELETE /api/signals/:id
+
+Example:
+
+   DELETE /api/signals/1
+
+Success response:
+
+   Status: 200
+
+   {
+     "message": "Deleted successfully"
+   }
+
+
+Project Structure
+=================
+
+   index.js
+     Loads environment variables, checks the MySQL connection, and starts the HTTP server.
+
+   src/app.js
+     Creates the Express app, registers JSON parsing, enables CORS, and mounts routes under `/api`.
+
+   src/config/db.js
+     Creates and exports the MySQL connection pool.
+
+   src/routes/signal.routes.js
+     Defines the signal HTTP endpoints and connects them to controller functions.
+
+   src/controllers/signal.controller.js
+     Handles request and response logic. Controllers validate input, call models/services, and return JSON responses.
+
+   src/models/signal.model.js
+     Contains database queries for creating, reading, deleting, and updating signal records.
+
+   src/services/signal.service.js
+     Contains business logic such as validation, ROI calculation, and status calculation.
+
+   src/utils/binance.js
+     Calls the Binance public ticker API to get the latest price for a symbol.
+
+
+Architecture Explanation
+========================
+
+The project follows a simple MVC-style backend architecture with a separate service layer. The entry point is `index.js`, which loads the correct environment file based on `NODE_ENV`, verifies that MySQL is reachable, and then starts the Express server. The Express application is configured in `src/app.js`, where middleware is registered and the API routes are mounted under `/api`.
+
+Routes are intentionally thin. `src/routes/signal.routes.js` only maps HTTP methods and paths to controller functions. This keeps routing easy to scan and prevents business logic from leaking into the route file. Controllers in `src/controllers/signal.controller.js` own the HTTP layer: they read `req.body` and `req.params`, call validation or database functions, and return the proper response status and JSON shape.
+
+Database access is isolated in `src/models/signal.model.js`. The model uses the shared MySQL pool from `src/config/db.js` and exposes focused functions such as `create`, `findAll`, `findById`, `deleteById`, and `updateStatus`. Keeping SQL in the model makes it easier to change the database schema or query behavior without touching route definitions or controller response code.
+
+Business rules live in `src/services/signal.service.js`. This file validates BUY and SELL signal values, calculates ROI from the entry price and current price, and determines whether a signal is still open, expired, hit target, or hit stop loss. The controller combines this service logic with data from the model and live price data from `src/utils/binance.js`.
+
+The API is currently synchronous from the client's point of view: when `GET /api/signals` is called, the backend fetches saved signals from MySQL, requests current prices from Binance, calculates derived fields, and returns enriched results. This keeps the API easy to consume. As the project grows, the same structure can support background jobs for price updates, authentication middleware, request validation middleware, and more granular error handling without changing the public API shape.
