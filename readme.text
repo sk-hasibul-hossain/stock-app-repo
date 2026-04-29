@@ -1,0 +1,289 @@
+# Trading Signal Dashboard - Frontend
+
+## Project Overview
+Trading Signal Dashboard is a professional web application for managing and monitoring trading signals.It provides real - time signal tracking, ROI calculations, and comprehensive signal management with a clean white - theme UI built with React, TypeScript, and Vite.
+
+---
+
+## Setup Instructions
+
+### Prerequisites
+    - Node.js(v16 or higher)
+    - npm or yarn package manager
+
+### Installation Steps
+
+1. ** Clone and Navigate to Project **
+    ```bash
+   cd frontend
+   ```
+
+2. ** Install Dependencies **
+    ```bash
+   npm install
+   ```
+
+3. ** Configure Environment Variables **
+    Create a `.env` file in the root directory:
+```
+   VITE_API_URL=http://localhost:3000/api
+   ```
+
+4. ** Start Development Server **
+    ```bash
+   npm run dev
+   ```
+   The application will start at http://localhost:5173
+
+5. ** Build for Production **
+    ```bash
+   npm run build
+   ```
+
+6. ** Preview Production Build **
+        ```bash
+   npm run preview
+   ```
+
+### Project Structure
+    ```
+frontend/
+├── src/
+│   ├── api/                 # API client and signal endpoints
+│   │   ├── client.ts       # Axios HTTP client configuration
+│   │   └── signalApi.ts    # Signal API functions
+│   ├── components/
+│   │   ├── SignalForm/     # Form for creating new signals
+│   │   ├── SignalTable/    # Data table displaying signals
+│   │   └── ui/             # Reusable UI components (buttons, modals, etc.)
+│   ├── hooks/              # Custom React hooks
+│   │   ├── useSignals.ts   # Signal state management
+│   │   ├── useAutoRefresh.ts
+│   │   └── useCountdown.ts
+│   ├── pages/              # Page components
+│   │   ├── dashboard/      # Main dashboard page
+│   │   ├── CreateSignal/   # Signal creation page
+│   │   └── NotFound/       # 404 page
+│   ├── types/              # TypeScript type definitions
+│   ├── utils/              # Utility functions
+│   ├── schemas/            # Data validation schemas (Zod)
+│   ├── App.tsx             # Main app component
+│   ├── main.tsx            # Entry point
+│   └── index.css           # Global styles
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
+```
+
+---
+
+## API Documentation
+
+### Base Configuration
+    - ** Base URL:** Configured via `VITE_API_URL` environment variable
+        - ** Client:** Axios HTTP client with automatic error handling
+            - ** Authentication:** Headers - based(can be extended)
+
+### Signal Endpoints
+
+#### Get All Signals
+    ```
+GET /signals
+```
+    ** Response:**
+        ```json
+[
+  {
+    "id": "signal-123",
+    "symbol": "BTCUSDT",
+    "direction": "BUY",
+    "entry_price": 45000,
+    "target_price": 48000,
+    "stop_loss": 42000,
+    "entry_time": "2025-04-29T10:30:00Z",
+    "expiry_time": "2025-04-30T10:30:00Z",
+    "created_at": "2025-04-29T10:25:00Z",
+    "status": "OPEN",
+    "current_price": 46000,
+    "realized_roi": null
+  }
+]
+```
+
+#### Create Signal
+    ```
+POST /signals
+```
+    ** Request Body:**
+        ```json
+{
+  "symbol": "ETHUSDT",
+  "direction": "SELL",
+  "entry_price": 2500,
+  "target_price": 2300,
+  "stop_loss": 2700,
+  "entry_time": "2025-04-29T14:00:00Z",
+  "expiry_time": "2025-04-30T14:00:00Z"
+}
+```
+        ** Response:** Returns created signal object with ID
+
+#### Get Signal Status
+    ```
+GET /signals/{id}/status
+```
+    ** Response:**
+        ```json
+{
+  "status": "TARGET_HIT",
+  "current_price": 48100,
+  "realized_roi": 6.89
+}
+```
+
+#### Delete Signal
+    ```
+DELETE /signals/{id}
+```
+    ** Response:** Success confirmation
+
+### Data Models
+
+    ** Signal Type:**
+        ```typescript
+interface Signal {
+  id: string;
+  symbol: string;                    // Trading pair (e.g., BTCUSDT)
+  direction: "BUY" | "SELL";
+  entry_price: number;
+  target_price: number;
+  stop_loss: number;
+  entry_time: string;                // ISO 8601 format
+  expiry_time: string;               // ISO 8601 format
+  created_at: string;
+  status: "OPEN" | "TARGET_HIT" | "STOPLOSS_HIT" | "EXPIRED";
+  current_price?: number;            // Frontend only
+  realized_roi?: number | null;
+}
+```
+
+        ** Direction:**
+            - `BUY`: Long position(profit if price increases)
+- `SELL`: Short position(profit if price decreases)
+
+** Status:**
+    - `OPEN`: Signal active and waiting for target or stop
+        - `TARGET_HIT`: Target price reached
+            - `STOPLOSS_HIT`: Stop loss triggered
+                - `EXPIRED`: Signal expired without reaching targets
+
+---
+
+## Architecture Explanation(1 - Page Overview)
+
+### Frontend Architecture
+
+The Trading Signal Dashboard follows a modern React + TypeScript architecture with clear separation of concerns:
+
+** Presentation Layer(Components) **
+    The UI is built with reusable components organized by domain.SignalForm handles signal creation with Zod validation, SignalTable displays data with real - time status updates and ROI calculations, and the Modal component provides popup dialogs.All UI components use Tailwind CSS for styling with a professional white theme.
+
+** State Management **
+    Custom hooks(useSignals, useAutoRefresh, useCountdown) manage application state.useSignals provides centralized signal data fetching and state updates, useAutoRefresh implements 15 - second polling for real - time updates, and useCountdown calculates time remaining until signal expiry.
+
+** API Layer **
+    The api / folder contains an Axios client configured for the backend API.signalApi.ts exposes endpoints: getSignals(), createSignal(), deleteSignal(), and getSignalStatus().All HTTP requests use consistent error handling.
+
+** Type Safety **
+    TypeScript ensures type safety across the application.signal.ts defines the Signal interface and Direction / SignalStatus unions.signal.schema.ts provides Zod schemas for form validation.This prevents runtime errors and improves developer experience.
+
+ loss percentages based on direction(BUY / SELL) and current price.formatTime() handles ISO date conversions.Constants file centralizes magic values and API endpoints.
+
+** Data Flow **
+    Users interact with the Dashboard page → SignalForm creates signals(validated via Zod schemas) → API client sends POST / signals request → Backend returns signal object → useSignals hook updates global state → SignalTable re - renders with new data.Auto - refresh polls every 15 seconds to update status and current prices.
+
+** Styling & Theme **
+        Tailwind CSS with white theme colors(white bg, gray - 900 text, professional shadows).All interactive elements have cursor - pointer class and smooth transitions.Modal uses DialogContent with professional spacing and shadow - 2xl.Form fields use consistent styling with color - coded buttons(blue for primary, red for destructive, gray for secondary).
+
+** Performance Optimization **
+    useCallback memoizes fetchSignals to prevent unnecessary re - renders.Components are lazy - loaded via AppRoutes.Table implements efficient rendering of large datasets with hover effects and smooth transitions.
+
+---
+
+## Key Features
+
+✅ ** Real - time Signal Dashboard ** - View all trading signals with automatic 15 - second refresh
+✅ ** Signal Creation ** - Create new signals with validation(symbol, prices, times, direction)
+✅ ** Status Tracking ** - Monitor signal status(OPEN, TARGET_HIT, STOPLOSS_HIT, EXPIRED)
+✅ ** ROI Calculation ** - Automatic ROI % calculation based on current price and direction
+✅ ** Time Remaining ** - Countdown display for signal expiry(shows as "2h 30m" or "Expired")
+✅ ** Professional UI ** - Clean white theme with professional shadows and transitions
+✅ ** Form Validation ** - Zod schema validation for signal creation
+✅ ** Modal Dialogs ** - Smooth modal popups for signal creation with cancel / create buttons
+✅ ** Type Safety ** - Full TypeScript implementation for runtime safety
+✅ ** Responsive Design ** - Works on desktop and tablet devices
+
+---
+
+## Technologies Used
+
+    - ** Framework:** React 18 with TypeScript
+    - ** Build Tool:** Vite
+        - ** Styling:** Tailwind CSS
+            - ** HTTP Client:** Axios
+                - ** Form Library:** React Hook Form
+                    - ** Validation:** Zod
+                        - ** UI Components:** Radix UI(primitives for dialog, toggle, etc.)
+- ** Icons:** Lucide React
+    - ** Routing:** React Router
+
+---
+
+## Running the Application
+
+1. ** Development Mode **
+    ```bash
+   npm run dev
+   ```
+
+2. ** Build Production **
+    ```bash
+   npm run build
+   npm run preview
+   ```
+
+3. ** Linting **
+    ```bash
+   npm run lint
+   ```
+
+---
+
+## Environment Configuration
+
+The application communicates with a backend API.Ensure the backend is running and the `VITE_API_URL` environment variable points to the correct API endpoint.
+
+Example backend endpoints expected:
+- `GET /api/signals` - Retrieve all signals
+    - `POST /api/signals` - Create new signal
+        - `DELETE /api/signals/{id}` - Delete signal
+            - `GET /api/signals/{id}/status` - Get signal status
+
+---
+
+## Development Guidelines
+
+    - ** Components:** Keep components focused and reusable
+        - ** TypeScript:** Always define types for props and state
+            - ** Styles:** Use Tailwind CSS utility classes(avoid inline CSS)
+                - ** API Calls:** Always use the signalApi module for backend communication
+                    - ** Validation:** Use Zod schemas for form input validation
+                        - ** Error Handling:** Catch errors and log them to console
+
+---
+
+## License & Support
+
+For issues or feature requests, contact the development team.
+Built with ❤️ for professional trading signal management.
